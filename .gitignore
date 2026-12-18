@@ -1,0 +1,17 @@
+# Rust
+/target
+Cargo.lock
+
+# Web / Bun / Vite
+web/node_modules
+web/dist
+web/src/wasm
+*.local
+
+# AWS SAM
+.aws-sam/
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/

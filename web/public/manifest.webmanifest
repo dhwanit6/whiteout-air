@@ -1,0 +1,9 @@
+{
+  "name": "WHITEOUT · Alpine SAR & Acoustic Radio Bridge",
+  "short_name": "WHITEOUT",
+  "description": "Zero-hardware acoustic walkie-talkie radio bridge + Bayesian alpine search & rescue with 1:1m Synthetic Vision.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#dde6f0",
+  "theme_color": "#0f172a"
+}

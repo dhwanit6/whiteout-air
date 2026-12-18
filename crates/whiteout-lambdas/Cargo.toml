@@ -1,0 +1,23 @@
+[package]
+name = "whiteout-lambdas"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+whiteout-core = { path = "../whiteout-core" }
+lambda_runtime = "0.13"
+serde = { version = "1.0", features = ["derive"] }
+serde_json = "1.0"
+tokio = { version = "1.0", features = ["macros", "rt-multi-thread"] }
+
+[[bin]]
+name = "ingest"
+path = "src/bin/ingest.rs"
+
+[[bin]]
+name = "shard_worker"
+path = "src/bin/shard_worker.rs"
+
+[[bin]]
+name = "reducer"
+path = "src/bin/reducer.rs"

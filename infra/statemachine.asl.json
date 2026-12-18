@@ -1,0 +1,48 @@
+{
+  "Comment": "WHITEOUT-16 AIR: Deterministic 10-Shard Bayesian Alpine SAR Fan-Out/Reduce Pipeline",
+  "StartAt": "IngestAndDedupeCRDT",
+  "States": {
+    "IngestAndDedupeCRDT": {
+      "Type": "Task",
+      "Resource": "${IngestFunctionArn}",
+      "ResultPath": "$.ingest",
+      "Next": "ParallelBayesianShards"
+    },
+    "ParallelBayesianShards": {
+      "Type": "Map",
+      "ItemsPath": "$.ingest.shard_tasks",
+      "MaxConcurrency": 10,
+      "ItemProcessor": {
+        "ProcessorConfig": {
+          "Mode": "INLINE"
+        },
+        "StartAt": "SimulateParticleShard",
+        "States": {
+          "SimulateParticleShard": {
+            "Type": "Task",
+            "Resource": "${ShardWorkerFunctionArn}",
+            "End": true
+          }
+        }
+      },
+      "ResultPath": "$.shards",
+      "Next": "ReduceAndCompressGmm"
+    },
+    "ReduceAndCompressGmm": {
+      "Type": "Task",
+      "Resource": "${ReducerFunctionArn}",
+      "Parameters": {
+        "incident_cfg.$": "$.incident_cfg",
+        "dem_width.$": "$.dem_width",
+        "dem_height.$": "$.dem_height",
+        "dem_elevations.$": "$.dem_elevations",
+        "state_rev.$": "$.ingest.state_rev",
+        "obs_count.$": "$.ingest.state_rev",
+        "shards.$": "$.shards",
+        "team_lat.$": "$.team_lat",
+        "team_lon.$": "$.team_lon"
+      },
+      "End": true
+    }
+  }
+}

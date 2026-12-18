@@ -1,0 +1,108 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Transform: AWS::Serverless-2016-10-31
+Description: >
+  WHITEOUT-16 AIR — Zero-Hardware Acoustic Radio Bridge + Deterministic
+  Bayesian Alpine SAR Engine on Rust ARM64 Lambdas & AWS Step Functions.
+
+Globals:
+  Function:
+    Runtime: provided.al2023
+    Architectures:
+      - arm64
+    MemorySize: 512
+    Timeout: 15
+
+Resources:
+  ObservationsTable:
+    Type: AWS::DynamoDB::Table
+    Properties:
+      TableName: whiteout-observations-crdt
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: incident_id
+          AttributeType: S
+        - AttributeName: obs_key
+          AttributeType: S
+      KeySchema:
+        - AttributeName: incident_id
+          KeyType: HASH
+        - AttributeName: obs_key
+          KeyType: RANGE
+
+  ShardsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      LifecycleConfiguration:
+        Rules:
+          - Id: ExpireEphemeralShards
+            Status: Enabled
+            ExpirationInDays: 7
+
+  IngestFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: rust-cargolambda
+      BuildProperties:
+        Binary: ingest
+    Properties:
+      CodeUri: ../
+      Handler: bootstrap
+      Environment:
+        Variables:
+          OBS_TABLE: !Ref ObservationsTable
+      Policies:
+        - DynamoDBCrudPolicy:
+            TableName: !Ref ObservationsTable
+
+  ShardWorkerFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: rust-cargolambda
+      BuildProperties:
+        Binary: shard_worker
+    Properties:
+      CodeUri: ../
+      Handler: bootstrap
+      MemorySize: 1024
+
+  ReducerFunction:
+    Type: AWS::Serverless::Function
+    Metadata:
+      BuildMethod: rust-cargolambda
+      BuildProperties:
+        Binary: reducer
+    Properties:
+      CodeUri: ../
+      Handler: bootstrap
+      MemorySize: 1024
+      Environment:
+        Variables:
+          SHARDS_BUCKET: !Ref ShardsBucket
+      Policies:
+        - S3CrudPolicy:
+            BucketName: !Ref ShardsBucket
+
+  WhiteoutStateMachine:
+    Type: AWS::Serverless::StateMachine
+    Properties:
+      Type: EXPRESS
+      DefinitionUri: statemachine.asl.json
+      DefinitionSubstitutions:
+        IngestFunctionArn: !GetAtt IngestFunction.Arn
+        ShardWorkerFunctionArn: !GetAtt ShardWorkerFunction.Arn
+        ReducerFunctionArn: !GetAtt ReducerFunction.Arn
+      Policies:
+        - LambdaInvokePolicy:
+            FunctionName: !Ref IngestFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ShardWorkerFunction
+        - LambdaInvokePolicy:
+            FunctionName: !Ref ReducerFunction
+
+Outputs:
+  StateMachineArn:
+    Description: ARN of the WHITEOUT Bayesian Fan-Out Express State Machine
+    Value: !Ref WhiteoutStateMachine
+  ObservationsTableName:
+    Description: DynamoDB 2P-Set CRDT Observation Log Table
+    Value: !Ref ObservationsTable
